@@ -28,8 +28,10 @@ from ..invoices import (
     parse_invoice_bytes,
     qbo_import_error,
     to_batch_csv,
+    to_bills_csv,
     to_csv,
 )
+from ..payables import parse_payment_email, preview_invoice
 from ..models import Job, File, Rule
 from ..settings import Session
 from ..executors import get_default_executor
@@ -288,6 +290,7 @@ def download():
 
 
 _MAX_INVOICE_BYTES = 20 * 1024 * 1024
+_MAX_EMAIL_BYTES = 30 * 1024 * 1024
 
 
 def _invoice_error(message, fmt, status):
@@ -470,5 +473,134 @@ def bulk():
         failures=failures,
         summaries=summaries,
         bulk_csv=csv_text,
+        line_count=line_count,
+    )
+
+
+def _payables_error(message, fmt, status):
+    if fmt == "csv":
+        return Response(message + "\n", mimetype="text/plain", status=status)
+    return (
+        render_template(
+            "payables.html",
+            error=message,
+            failures=None,
+            summaries=None,
+        ),
+        status,
+    )
+
+
+@views.route("/payables", methods=["GET", "POST"])
+def payables():
+    if request.method == "GET":
+        return render_template(
+            "payables.html",
+            error=None,
+            failures=None,
+            summaries=None,
+        )
+
+    fmt = (request.args.get("format") or request.form.get("format") or "html").lower()
+    uploads = [
+        upload
+        for upload in request.files.getlist("files")
+        if upload is not None and upload.filename
+    ]
+    if not uploads:
+        return _payables_error("Choose at least one email.", fmt, 400)
+
+    parsed_emails = []
+    failures = []
+    for upload in uploads:
+        filename = upload.filename
+        if not filename.lower().endswith(".eml"):
+            failures.append({"filename": filename, "error": "Not an email (.eml)."})
+            continue
+        data = upload.read()
+        if len(data) > _MAX_EMAIL_BYTES:
+            failures.append(
+                {"filename": filename, "error": "Email is larger than 30 MB."}
+            )
+            continue
+        try:
+            parsed = parse_payment_email(data, filename)
+        except InvoiceParseError as exc:
+            failures.append({"filename": filename, "error": str(exc)})
+            continue
+        except Exception:
+            logging.exception("Failed to read payment email %s", filename)
+            failures.append(
+                {"filename": filename, "error": "Could not read this file as an email."}
+            )
+            continue
+
+        notes = [
+            f"{failure['attachment']}: {failure['error']}"
+            for failure in parsed["failures"]
+        ]
+        kept = []
+        for record in parsed["records"]:
+            skip = qbo_import_error(record)
+            if skip:
+                label = record.get("attachment") or filename
+                notes.append(f"{label}: {skip}")
+                continue
+            kept.append(record)
+        if not kept:
+            failures.append(
+                {
+                    "filename": filename,
+                    "error": notes[0] if notes else "No invoice could be read.",
+                }
+            )
+            continue
+        parsed_emails.append({"filename": filename, "records": kept, "notes": notes})
+
+    if not parsed_emails:
+        message = "None of the emails could be read as invoices."
+        if fmt == "csv":
+            return Response(message + "\n", mimetype="text/plain", status=422)
+        return (
+            render_template(
+                "payables.html",
+                error=message,
+                failures=failures,
+                summaries=None,
+            ),
+            422,
+        )
+    if fmt not in ("html", "csv"):
+        return _payables_error("Format must be html or csv.", fmt, 400)
+
+    records = [
+        record for email in parsed_emails for record in email["records"]
+    ]
+    csv_text = to_bills_csv(records)
+    line_count = max(len(csv_text.splitlines()) - 1, 0)
+    if fmt == "csv":
+        return Response(
+            csv_text,
+            mimetype="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="payables.csv"'},
+        )
+
+    summaries = []
+    for email in parsed_emails:
+        invoices = [preview_invoice(record) for record in email["records"]]
+        extra = [note for note in email["notes"] if note]
+        summaries.append(
+            {
+                "filename": email["filename"],
+                "invoices": invoices,
+                "notes": extra,
+            }
+        )
+    return render_template(
+        "payables.html",
+        error=None,
+        failures=failures,
+        summaries=summaries,
+        payables_csv=csv_text,
         line_count=line_count,
     )

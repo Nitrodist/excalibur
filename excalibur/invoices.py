@@ -364,11 +364,8 @@ def _quickbooks_rows(record, columns=None, descriptions=None):
         if net in (None, ""):
             continue
         description = account.get("description") or (descriptions or {}).get(code, "")
-        account_name, line_description, tax_code = _bdpq_fields(
-            code,
-            description,
-            record.get("store_number"),
-            record.get("pst_province"),
+        account_name, line_description, tax_code = _resolved_qbo_line(
+            code, account, description, record
         )
         rows.append(
             [
@@ -399,6 +396,31 @@ def _qbo_line_tax_amount(raw):
     if tax < 0:
         return format_money(Decimal("0.00"))
     return format_money(tax)
+
+
+def to_bills_csv(records):
+    """QuickBooks bill import, one row per line, in each invoice's own order."""
+    return _quickbooks_csv(records)
+
+
+def _resolved_qbo_line(code, account, description, record):
+    """Use a line's own QuickBooks fields when the invoice is not Martin Brower.
+
+    Martin Brower rows still go through the G/L map. A payable line that
+    already names its account, description, and tax code keeps those values.
+    """
+    if account.get("account_name"):
+        return (
+            account["account_name"],
+            account.get("line_description") or description,
+            account.get("tax_code") or DEFAULT_TAX_CODE,
+        )
+    return _bdpq_fields(
+        code,
+        description,
+        record.get("store_number"),
+        record.get("pst_province"),
+    )
 
 
 def _bdpq_fields(code, description, store_number=None, pst_province=None):
@@ -516,11 +538,11 @@ def invoice_verification(record):
         if net in (None, ""):
             continue
         tax_amount = Decimal(account.get("tax") or "0")
-        _, _, tax_code = _bdpq_fields(
+        _, _, tax_code = _resolved_qbo_line(
             code,
+            account,
             account.get("description") or "",
-            record.get("store_number"),
-            record.get("pst_province"),
+            record,
         )
         line_items += Decimal(net) + tax_amount
         if tax_code.startswith("GST/PST "):
