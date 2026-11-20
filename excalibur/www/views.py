@@ -31,7 +31,7 @@ from ..invoices import (
     to_bills_csv,
     to_csv,
 )
-from ..payables import parse_payment_email, preview_invoice
+from ..payables import parse_payment_upload, preview_invoice
 from ..models import Job, File, Rule
 from ..settings import Session
 from ..executors import get_default_executor
@@ -290,7 +290,6 @@ def download():
 
 
 _MAX_INVOICE_BYTES = 20 * 1024 * 1024
-_MAX_EMAIL_BYTES = 30 * 1024 * 1024
 
 
 def _invoice_error(message, fmt, status):
@@ -508,30 +507,25 @@ def payables():
         if upload is not None and upload.filename
     ]
     if not uploads:
-        return _payables_error("Choose at least one email.", fmt, 400)
+        return _payables_error("Choose at least one email or PDF.", fmt, 400)
 
     parsed_emails = []
     failures = []
     for upload in uploads:
         filename = upload.filename
-        if not filename.lower().endswith(".eml"):
-            failures.append({"filename": filename, "error": "Not an email (.eml)."})
-            continue
         data = upload.read()
-        if len(data) > _MAX_EMAIL_BYTES:
-            failures.append(
-                {"filename": filename, "error": "Email is larger than 30 MB."}
-            )
-            continue
         try:
-            parsed = parse_payment_email(data, filename)
+            parsed = parse_payment_upload(data, filename)
         except InvoiceParseError as exc:
             failures.append({"filename": filename, "error": str(exc)})
             continue
         except Exception:
-            logging.exception("Failed to read payment email %s", filename)
+            logging.exception("Failed to read payable upload %s", filename)
             failures.append(
-                {"filename": filename, "error": "Could not read this file as an email."}
+                {
+                    "filename": filename,
+                    "error": "Could not read this file as an email or a PDF invoice.",
+                }
             )
             continue
 
@@ -558,7 +552,7 @@ def payables():
         parsed_emails.append({"filename": filename, "records": kept, "notes": notes})
 
     if not parsed_emails:
-        message = "None of the emails could be read as invoices."
+        message = "None of the files could be read as invoices."
         if fmt == "csv":
             return Response(message + "\n", mimetype="text/plain", status=422)
         return (

@@ -10,18 +10,20 @@ function downloadText(filename, text, type) {
   URL.revokeObjectURL(url);
 }
 
-function emailsFrom(fileList) {
-  var emails = [];
+function payableFilesFrom(fileList) {
+  var chosen = [];
   if (!fileList) {
-    return emails;
+    return chosen;
   }
   for (var i = 0; i < fileList.length; i++) {
     var file = fileList[i];
-    if (file.type === 'message/rfc822' || /\.eml$/i.test(file.name)) {
-      emails.push(file);
+    var isEmail = file.type === 'message/rfc822' || /\.eml$/i.test(file.name);
+    var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (isEmail || isPdf) {
+      chosen.push(file);
     }
   }
-  return emails;
+  return chosen;
 }
 
 function assignPayableFiles(files) {
@@ -43,11 +45,11 @@ $(document).ready(function () {
 
   $('#payable-files').on('change', function () {
     var files = this.files;
-    var label = 'Upload or drop emails';
+    var label = 'Upload or drop emails or PDFs';
     if (files && files.length === 1) {
       label = files[0].name;
     } else if (files && files.length > 1) {
-      label = files.length + ' emails selected';
+      label = files.length + ' files selected';
     }
     $(this).next('.uploadFile__label').text(label);
   });
@@ -76,7 +78,7 @@ $(document).ready(function () {
     dragDepth = 0;
     $zone.removeClass('is-dragover');
     var dropped = event.originalEvent.dataTransfer && event.originalEvent.dataTransfer.files;
-    assignPayableFiles(emailsFrom(dropped));
+    assignPayableFiles(payableFilesFrom(dropped));
   });
 
   $('#download-payables-csv').on('click', function () {

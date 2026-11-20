@@ -7,8 +7,8 @@
 <div class="container">
   <div class="row mb-4 border-bottom mb-5">
     <div class="col-md-12 text-center">
-      <h1 class="display-4">Payable emails</h1>
-      <p class="lead">Upload supplier emails and download one QuickBooks CSV</p>
+      <h1 class="display-4">Payables</h1>
+      <p class="lead">Upload supplier emails or invoice PDFs and download one QuickBooks CSV</p>
     </div>
   </div>
 
@@ -17,8 +17,8 @@
       <div class="col-md-8 col-sm-8 col-xs-12">
         <div class="input-group">
           <div class="custom-file uploadFile">
-            <input type="file" class="uploadFile__input" id="payable-files" name="files" accept=".eml,message/rfc822" multiple required>
-            <label for="payable-files" class="uploadFile__label">Upload or drop emails</label>
+            <input type="file" class="uploadFile__input" id="payable-files" name="files" accept=".eml,.pdf,message/rfc822,application/pdf" multiple required>
+            <label for="payable-files" class="uploadFile__label">Upload or drop emails or PDFs</label>
           </div>
         </div>
       </div>
@@ -34,7 +34,7 @@
 
   {% if failures %}
     <div class="alert alert-warning" role="alert">
-      <div>These emails were left out of the CSV.</div>
+      <div>These files were left out of the CSV.</div>
       {% for failure in failures %}
         <div>{{ failure.filename }}: {{ failure.error }}</div>
       {% endfor %}
@@ -42,15 +42,15 @@
   {% endif %}
 
   {% if summaries %}
-    <h5 class="card-title py-3 mb-0 text-dark font-weight-bold">{% if summaries|length == 1 %}1 email{% else %}{{ summaries|length }} emails{% endif %}</h5>
-    <p class="text-muted">Each row is one email. Line items are read from the attached invoice PDF. The CSV is a QuickBooks Online bill import: one header and one row per line ({{ line_count }} line items).</p>
+    <h5 class="card-title py-3 mb-0 text-dark font-weight-bold">{% if summaries|length == 1 %}1 file{% else %}{{ summaries|length }} files{% endif %}</h5>
+    <p class="text-muted">Each row is one uploaded file. An email is read from its attached invoice PDF. The CSV is a QuickBooks Online bill import: one header and one row per line ({{ line_count }} line items).</p>
     <div class="card depth-1 mb-3">
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table text-left table-borderless mb-0">
             <thead class="thead-light">
               <tr>
-                <th scope="col">Email</th>
+                <th scope="col">File</th>
                 <th scope="col">Invoice</th>
                 <th scope="col">Line items</th>
                 <th scope="col" class="text-right">Total</th>

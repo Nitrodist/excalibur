@@ -87,6 +87,26 @@ _NUMERIC_DATE = re.compile(r"\b(\d{1,2}/\d{1,2}/\d{2,4})\b")
 _FORWARD = re.compile(r"^(?:(?:re|fw|fwd)\s*:\s*)+", re.I)
 
 
+def parse_payment_upload(data, filename):
+    """Read one uploaded email or a PDF invoice.
+
+    An email is read from its PDF attachment. A PDF is the invoice itself.
+    """
+    lower = (filename or "").lower()
+    if lower.endswith(".pdf"):
+        if len(data) > 20 * 1024 * 1024:
+            raise InvoiceParseError("PDF is larger than 20 MB.")
+        record = parse_payable_pdf_bytes(data)
+        record["email_filename"] = filename
+        record["attachment"] = filename
+        return {"records": [record], "failures": []}
+    if lower.endswith(".eml"):
+        if len(data) > 30 * 1024 * 1024:
+            raise InvoiceParseError("Email is larger than 30 MB.")
+        return parse_payment_email(data, filename)
+    raise InvoiceParseError("Upload an email (.eml) or a PDF invoice.")
+
+
 def parse_payment_email(data, filename="email.eml"):
     """Return invoice records read from PDF attachments, plus attachment errors.
 

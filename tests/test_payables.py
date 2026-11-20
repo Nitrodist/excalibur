@@ -173,7 +173,7 @@ def test_payables_page_previews_each_email_and_downloads_csv(client):
     )
     assert page.status_code == 200
     body = page.get_data(as_text=True)
-    assert "2 emails" in body
+    assert "2 files" in body
     assert AIR_WISE.name in body
     assert "QUIK-SAND.eml" in body
     assert "RCFoodsLtd_Invoice_34521_BVB.pdf" in body
@@ -238,19 +238,20 @@ def test_payables_page_accepts_one_email(client):
         content_type="multipart/form-data",
     )
     assert page.status_code == 200
-    assert b"1 email" in page.data
+    assert b"1 file" in page.data
     assert b"34521" in page.data
 
 
 def test_payables_page_is_separate_from_bulk(client):
     page = client.get("/payables")
     assert page.status_code == 200
-    assert b"Payable emails" in page.data
+    assert b"Upload supplier emails or invoice PDFs" in page.data
     assert b'name="files"' in page.data
     assert b"multiple" in page.data
-    assert b"Upload or drop emails" in page.data
+    assert b"Upload or drop emails or PDFs" in page.data
+    assert b".pdf" in page.data
     bulk = client.get("/bulk")
-    assert b"Payable emails" not in bulk.data
+    assert b"Upload or drop emails or PDFs" not in bulk.data
 
 
 def test_payables_keeps_a_good_email_when_another_file_fails(client):
@@ -278,11 +279,64 @@ def test_payables_keeps_a_good_email_when_another_file_fails(client):
     assert "$9.00" not in body
 
 
-def test_payables_rejects_a_pdf_upload(client):
+def test_payables_accepts_a_pdf_invoice(client):
+    if not AIR_WISE.is_file():
+        pytest.skip("Air Wise sample email is missing")
+    filename, pdf = _pdf_from(AIR_WISE)
+    page = client.post(
+        "/payables",
+        data={"files": (BytesIO(pdf), filename)},
+        content_type="multipart/form-data",
+    )
+    body = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert "1 file" in body
+    assert filename in body
+    assert "34521" in body
+    assert "307.09" in body
+    assert "Air Wise Inc." in body
+
+
+def test_payables_accepts_a_mix_of_emails_and_pdfs(client):
+    if not AIR_WISE.is_file() or not QUIK_SAND.is_file():
+        pytest.skip("sample payment emails are missing")
+    filename, pdf = _pdf_from(AIR_WISE)
+    page = client.post(
+        "/payables",
+        data={
+            "files": [
+                (BytesIO(QUIK_SAND.read_bytes()), QUIK_SAND.name),
+                (BytesIO(pdf), filename),
+            ]
+        },
+        content_type="multipart/form-data",
+    )
+    body = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert "2 files" in body
+    assert "94527" in body
+    assert "34521" in body
+    assert "QUIK-MELT PRO" in body
+    assert "Contract Maintanance" in body
+    downloaded = client.post(
+        "/payables?format=csv",
+        data={
+            "files": [
+                (BytesIO(QUIK_SAND.read_bytes()), QUIK_SAND.name),
+                (BytesIO(pdf), filename),
+            ]
+        },
+        content_type="multipart/form-data",
+    )
+    rows = list(csv.DictReader(StringIO(downloaded.get_data(as_text=True))))
+    assert {row["Bill No"] for row in rows} == {"94527", "34521"}
+
+
+def test_payables_rejects_a_file_that_is_neither_email_nor_pdf(client):
     response = client.post(
         "/payables",
-        data={"files": (BytesIO(b"%PDF-1.4"), "invoice.pdf")},
+        data={"files": (BytesIO(b"hello"), "notes.txt")},
         content_type="multipart/form-data",
     )
     assert response.status_code == 422
-    assert b"Not an email" in response.data
+    assert b"email (.eml) or a PDF" in response.data
