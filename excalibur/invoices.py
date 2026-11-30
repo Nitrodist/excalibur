@@ -21,6 +21,7 @@ KNOWN_ACCOUNTS = (
     ("7420-001", "OPERATING SUPPLIES"),
     ("7426-001", "TOY PROMOTION"),
     ("7428-001", "GIVE AWAY PROMO"),
+    ("7428-002", "STORE ADV PROMOTIONS"),
     ("7440-001", "APPAREL ACCESSORY"),
 )
 
@@ -44,6 +45,7 @@ MB_TO_BDPQ = {
     "7420-001": "5440 Operating Supplies",
     "7426-001": "4080 Cost of Non-Product Sales",
     "7428-001": "5380 Promotion - Martin Brower",
+    "7428-002": "5380 Promotion - Martin Brower",
     "7440-001": "5430 Uniforms",
 }
 # RC Foods uses MB_TO_BDPQ. Team Ouzzy uses different account numbers for
@@ -59,6 +61,7 @@ TEAM_OUZZY_ACCOUNTS = {
 CHASON_STORES = frozenset({"10822", "3983"})
 CHASON_ACCOUNTS = {
     "7428-001": "5350 Promotion - Martin Brower",
+    "7428-002": "5350 Promotion - Martin Brower",
     "7440-001": "5420 Uniforms",
 }
 # Chason uses MB_TO_BDPQ. Chason uses different account numbers for
@@ -66,6 +69,7 @@ CHASON_ACCOUNTS = {
 TASS_STORES = frozenset({"1597", "40345", "40485"})
 TASS_ACCOUNTS = {
     "7428-001": "5350 Promotion - Martin Brower",
+    "7428-002": "5350 Promotion - Martin Brower",
     "7440-001": "5420 Uniforms",
 }
 # Guest First uses MB_TO_BDPQ. Chason uses different account numbers for
@@ -73,6 +77,7 @@ TASS_ACCOUNTS = {
 GUEST_FIRST_STORES = frozenset({"29036"})
 GUEST_FIRST_ACCOUNTS = {
     "7428-001": "5350 Promotion - Martin Brower",
+    "7428-002": "5350 Promotion - Martin Brower",
     "7440-001": "5420 Uniforms",
 }
 # Chason uses MB_TO_BDPQ. Chason uses different account numbers for
@@ -80,6 +85,7 @@ GUEST_FIRST_ACCOUNTS = {
 EINARSON_STORES = frozenset({"40806", "7504"})
 EINARSON_ACCOUNTS = {
     "7428-001": "5350 Promotion - Martin Brower",
+    "7428-002": "5350 Promotion - Martin Brower",
     "7440-001": "5420 Uniforms",
 }
 
