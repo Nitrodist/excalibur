@@ -29,6 +29,7 @@ APPAREL_PDF = _ROOT / "GP MB 30039178 Feb-11-2026.pdf"
 KEN_NO_PST_PDF = _ROOT / "KEN MB 31316217 Oct-09-2026.pdf"
 KEN_REFUND_PDF = _ROOT / "KEN MB 31368179 Oct-16-2026.pdf"
 KEN_NEGATIVE_TAX_PDF = _ROOT / "KEN MB 31278204 Oct-02-2026.pdf"
+STJ_PDF = _ROOT / "STJ MB 31496850 Nov-11-2026.pdf"
 MM_PDF = _ROOT / "MM MB 31274871.pdf"
 RD_PDFS = sorted(_ROOT.glob("RD MB *.pdf"))
 MM_PDFS = sorted(_ROOT.glob("MM MB *.pdf"))
@@ -184,8 +185,20 @@ def test_chason_stores_use_the_hyphenated_supplier_name(store_number):
     assert rows[0]["Supplier"] == "Martin-Brower of Canada Co"
 
 
+@pytest.mark.parametrize("store_number", ["1187", "7094", "26056", "26060", "40700"])
+def test_rc_foods_stores_uses_their_name(store_number):
+    text = (
+        f"Store #: {store_number}\nRemit To: MARTIN-BROWER OF CANADA CO\n"
+        + EXAMPLE_TEXT
+    )
+    record = parse_invoice_text(text)
+    assert record["supplier"] == "Martin Brower of Canada Co"
+    rows = list(csv.DictReader(StringIO(to_csv(record))))
+    assert rows[0]["Supplier"] == "Martin Brower of Canada Co"
+
+
 def test_other_stores_keep_the_unhyphenated_supplier_name():
-    text = "Store #: 26060\nRemit To: MARTIN-BROWER OF CANADA CO\n" + EXAMPLE_TEXT
+    text = "Store #: 1337\nRemit To: MARTIN-BROWER OF CANADA CO\n" + EXAMPLE_TEXT
     record = parse_invoice_text(text)
     assert record["supplier"] == "Martin Brower of Canada"
     rows = list(csv.DictReader(StringIO(to_csv(record))))
@@ -238,6 +251,7 @@ def test_team_ouzy_stores_use_their_promotion_and_uniform_accounts(store_number)
     text = (
         f"Store #: {store_number}\n"
         + EXAMPLE_TEXT
+        + "7428-002  STORE ADV PROMOTIONS                 1       384.99      46.20       431.19\n"
         + "7440-001  APPAREL ACCESSORY                   1       224.60      26.94       251.54\n"
     )
     rows = list(csv.DictReader(StringIO(to_csv(parse_invoice_text(text)))))
@@ -246,6 +260,10 @@ def test_team_ouzy_stores_use_their_promotion_and_uniform_accounts(store_number)
     assert promo["Account"] == "5345 Promotion - Martin Brower"
     assert promo["Line Description"] == "Monopoly Cost"
     assert promo["Line Tax Code"] == "Out of Scope"
+    pop = by_amount["384.99"]
+    assert pop["Account"] == "5345 Promotion - Martin Brower"
+    assert pop["Line Description"] == "POP Costs"
+    assert pop["Line Tax Code"] == "Out of Scope"
     uniforms = by_amount["224.60"]
     assert uniforms["Account"] == "5420 Uniforms"
     assert uniforms["Line Description"] == "Uniform Purchase"
@@ -620,6 +638,33 @@ def test_negative_line_tax_is_written_as_zero():
 
 
 @pytest.mark.skipif(
+    not STJ_PDF.is_file(), reason="STJ invoice PDF is not in the repo"
+)
+def test_stj_store_advertising_is_pop_costs():
+    record = parse_invoice_bytes(STJ_PDF.read_bytes())
+    assert record["invoice_number"] == "31496850"
+    assert record["store_number"] == "26020"
+    assert record["supplier"] == "Martin Brower of Canada"
+    assert record["accounts"]["7428-001"]["description"] == "GIVE AWAY PROMO"
+    assert record["accounts"]["7428-002"] == {
+        "description": "STORE ADV PROMOTIONS",
+        "net": "384.99",
+        "tax": "46.20",
+    }
+    assert invoice_verification(record)["ok"] is True
+    rows = list(csv.DictReader(StringIO(to_csv(record))))
+    by_amount = {row["Line Amount"]: row for row in rows}
+    giveaway = by_amount["-63.16"]
+    assert giveaway["Account"] == "5345 Promotion - Martin Brower"
+    assert giveaway["Line Description"] == "Monopoly Cost"
+    pop = by_amount["384.99"]
+    assert pop["Account"] == "5345 Promotion - Martin Brower"
+    assert pop["Line Description"] == "POP Costs"
+    assert pop["Line Tax Code"] == "Out of Scope"
+    assert pop["Line Tax Amount"] == "46.20"
+
+
+@pytest.mark.skipif(
     not APPAREL_PDF.is_file(), reason="apparel invoice PDF is not in the repo"
 )
 def test_extra_gl_account_is_added_after_the_standard_rows():
@@ -946,9 +991,7 @@ def test_bulk_csv_keeps_each_invoice_pst_province(client):
 
 @pytest.mark.skipif(len(MM_PDFS) < 2, reason="Guest First invoices are not in the repo")
 def test_bulk_csv_uses_hst_on_for_guest_first(client):
-    uploads = [
-        (BytesIO(path.read_bytes()), path.name) for path in MM_PDFS[:2]
-    ]
+    uploads = [(BytesIO(path.read_bytes()), path.name) for path in MM_PDFS[:2]]
     page = client.post(
         "/bulk",
         data={"files": uploads},
@@ -962,7 +1005,9 @@ def test_bulk_csv_uses_hst_on_for_guest_first(client):
     assert "Total − lines 0.00" in body
     downloaded = client.post(
         "/bulk?format=csv",
-        data={"files": [(BytesIO(path.read_bytes()), path.name) for path in MM_PDFS[:2]]},
+        data={
+            "files": [(BytesIO(path.read_bytes()), path.name) for path in MM_PDFS[:2]]
+        },
         content_type="multipart/form-data",
     )
     rows = list(csv.DictReader(StringIO(downloaded.get_data(as_text=True))))

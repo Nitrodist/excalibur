@@ -29,6 +29,7 @@ KNOWN_ACCOUNTS = (
 # omit the line still export under this name. Chason's QuickBooks vendor
 # uses a hyphen.
 DEFAULT_SUPPLIER = "Martin Brower of Canada"
+RC_FOODS_SUPPLIER = "Martin Brower of Canada Co"
 CHASON_SUPPLIER = "Martin-Brower of Canada Co"
 TASS_SUPPLIER = "Martin-Brower of Canada Co"
 EINARSON_SUPPLIER = "Martin-Brower of Canada Co"
@@ -48,11 +49,18 @@ MB_TO_BDPQ = {
     "7428-002": "5380 Promotion - Martin Brower",
     "7440-001": "5430 Uniforms",
 }
+
+# RC Foods uses MB_TO_BDPQ so we don't have a RC_FOODS_ACCOUNTS mapping,
+# however, we need to know the stores for RC Foods because
+# there is other code that fixes the supplier name.
+RC_FOODS_STORES = frozenset({"1187", "7094", "26056", "26060", "40700"})
+
 # RC Foods uses MB_TO_BDPQ. Team Ouzzy uses different account numbers for
 # the same Martin Brower promotion and uniform lines.
 TEAM_OUZZY_STORES = frozenset({"14203", "15611", "26020", "29033"})
 TEAM_OUZZY_ACCOUNTS = {
     "7428-001": "5345 Promotion - Martin Brower",
+    "7428-002": "5345 Promotion - Martin Brower",
     "7440-001": "5420 Uniforms",
 }
 
@@ -98,6 +106,11 @@ BDPQ_LINE_DESCRIPTION = {
     "4080 Cost of Non-Product Sales": "Non-Product Purchase",
     "5380 Promotion - Martin Brower": "Monopoly Cost",
     "5430 Uniforms": "Uniform Purchase",
+}
+# G/L codes that share a promotion account but are not Monopoly.
+# 7428-002 is store advertising on the invoice.
+GL_LINE_DESCRIPTION = {
+    "7428-002": "POP Costs",
 }
 # Short store code -> McDonald's store number, as printed after Ship To.
 STORE_CODES = {
@@ -432,9 +445,10 @@ def _resolved_qbo_line(code, account, description, record):
 def _bdpq_fields(code, description, store_number=None, pst_province=None):
     """Map a Martin Brower G/L line onto the BDPQ Automation bill fields.
 
-    Line description and tax code follow the Martin Brower account. The
-    QuickBooks account name follows the store's client. Combined GST/PST
-    uses the province printed on the invoice's PST line.
+    Line description and tax code follow the Martin Brower account. A G/L
+    code in GL_LINE_DESCRIPTION keeps that account and uses its own
+    description. The QuickBooks account name follows the store's client.
+    Combined GST/PST uses the province printed on the invoice's PST line.
     """
     default = MB_TO_BDPQ.get(code)
     account_name = _client_account(code, store_number) or default
@@ -442,13 +456,14 @@ def _bdpq_fields(code, description, store_number=None, pst_province=None):
         label = f"{code} {description}".strip()
         return (
             label,
-            description,
+            GL_LINE_DESCRIPTION.get(code, description),
             _line_tax_code(DEFAULT_TAX_CODE, pst_province, store_number),
         )
     lookup = default or account_name
     return (
         account_name,
-        BDPQ_LINE_DESCRIPTION.get(lookup, description),
+        GL_LINE_DESCRIPTION.get(code)
+        or BDPQ_LINE_DESCRIPTION.get(lookup, description),
         _line_tax_code(
             BDPQ_TAX_CODE.get(lookup, DEFAULT_TAX_CODE),
             pst_province,
@@ -475,6 +490,8 @@ def _line_tax_code(tax_code, pst_province, store_number=None):
 
 def _supplier_for_store(supplier, store_number):
     """Chason's vendor name is hyphenated. Other clients are not."""
+    if store_number in RC_FOODS_STORES and supplier == DEFAULT_SUPPLIER:
+        return RC_FOODS_SUPPLIER
     if store_number in CHASON_STORES and supplier == DEFAULT_SUPPLIER:
         return CHASON_SUPPLIER
     if store_number in TASS_STORES and supplier == DEFAULT_SUPPLIER:
