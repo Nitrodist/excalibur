@@ -35,6 +35,7 @@ CHASON_SUPPLIER = "Martin-Brower of Canada Co"
 TASS_SUPPLIER = "Martin-Brower of Canada Co"
 EINARSON_SUPPLIER = "Martin-Brower of Canada Co"
 GUEST_FIRST_SUPPLIER = "Martin-Brower of Canada Co."
+SEVA_SUPPLIER = "Martin-Brower of Canada Co."
 
 # Martin Brower G/L code -> BDPQ Automation account.
 SUPPLIER_TO_BDPQ = {
@@ -99,6 +100,14 @@ EINARSON_ACCOUNTS = {
     "7440-001": "5420 Uniforms",
 }
 
+# Seva uses MB_TO_BDPQ. Chason uses different account numbers for
+# the same Martin Brower promotion and uniform lines.
+SEVA_STORES = frozenset({"14917", "15624", "29015", "41156"})
+SEVA_ACCOUNTS = {
+    "7428-001": "5350 Promotion - Martin Brower",
+    "7428-002": "5350 Promotion - Martin Brower",
+    "7440-001": "5420 Uniforms",
+}
 
 # BDPQ Automation account -> QuickBooks line description.
 BDPQ_LINE_DESCRIPTION = {
@@ -512,6 +521,8 @@ def _supplier_for_store(supplier, store_number):
         return EINARSON_SUPPLIER
     if store_number in GUEST_FIRST_STORES and supplier == DEFAULT_SUPPLIER:
         return GUEST_FIRST_SUPPLIER
+    if store_number in SEVA_STORES and supplier == DEFAULT_SUPPLIER:
+        return SEVA_SUPPLIER
     return supplier
 
 
@@ -524,6 +535,8 @@ def _client_account(code, store_number):
         return TASS_ACCOUNTS.get(code)
     if store_number in EINARSON_STORES:
         return EINARSON_ACCOUNTS.get(code)
+    if store_number in SEVA_STORES:
+        return SEVA_ACCOUNTS.get(code)
     if store_number in GUEST_FIRST_STORES:
         return GUEST_FIRST_ACCOUNTS.get(code)
     return None
