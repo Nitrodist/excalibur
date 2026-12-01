@@ -123,11 +123,13 @@ BDPQ_LINE_DESCRIPTION = {
 GL_LINE_DESCRIPTION = {
     "7428-002": "POP Costs",
 }
+
 # Short store code -> McDonald's store number, as printed after Ship To.
 STORE_CODES = {
     "22ND MB": "1597",
     "AN MB": "3983",
     "CC MB": "40485",
+    "CD": "29015",
     "CL MB": "14203",
     "CM MB": "40345",
     "GP MB": "1187",
@@ -138,8 +140,11 @@ STORE_CODES = {
     "RD MB": "10822",
     "SEA MB": "40700",
     "SHER MB": "26056",
+    "SM": "15624",
     "STJ MB": "26020",
     "STJWM MB": "29033",
+    "UD": "41156",
+    "WM": "14917",
     "WR MB": "7504",
     "WW MB": "15611",
 }
