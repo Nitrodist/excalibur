@@ -17,6 +17,7 @@ import playa
 # Printed on the G/L summary of this supplier's invoices, in statement order.
 KNOWN_ACCOUNTS = (
     ("7001-001", "FOOD"),
+    ("7001-012", "FOOD"),
     ("7030-001", "PAPER"),
     ("7420-001", "OPERATING SUPPLIES"),
     ("7426-001", "TOY PROMOTION"),
@@ -42,6 +43,7 @@ SUPPLIER_TO_BDPQ = {
 # Martin Brower G/L code -> BDPQ Automation account.
 MB_TO_BDPQ = {
     "7001-001": "5020 Food Purchases",
+    "7001-012": "5020 Food Purchases",
     "7030-001": "5040 Paper Purchases",
     "7420-001": "5440 Operating Supplies",
     "7426-001": "4080 Cost of Non-Product Sales",
@@ -107,8 +109,8 @@ BDPQ_LINE_DESCRIPTION = {
     "5380 Promotion - Martin Brower": "Monopoly Cost",
     "5430 Uniforms": "Uniform Purchase",
 }
-# G/L codes that share a promotion account but are not Monopoly.
-# 7428-002 is store advertising on the invoice.
+# 7428-001 and 7428-002 share a promotion account. Giveaway promo stays
+# Monopoly Cost. Store advertising (7428-002) is POP Costs.
 GL_LINE_DESCRIPTION = {
     "7428-002": "POP Costs",
 }
@@ -160,6 +162,12 @@ BDPQ_TAX_CODE = {
 }
 _GST_PST_TAX_CODE = "GST/PST MB"
 DEFAULT_TAX_CODE = "GST"
+# Store advertising is taxed. Monopoly (7428-001) stays Out of Scope via
+# the shared promotion account. GST/PST MB is rewritten to the invoice
+# province, and Ontario stores rewrite it to HST.
+GL_TAX_CODE = {
+    "7428-002": _GST_PST_TAX_CODE,
+}
 # Guest First (MM MB, store 29036) is in Ontario, which charges HST only.
 GUEST_FIRST_STORES = frozenset({"29036"})
 GUEST_FIRST_TAX_CODE = "HST ON"
@@ -446,9 +454,10 @@ def _bdpq_fields(code, description, store_number=None, pst_province=None):
     """Map a Martin Brower G/L line onto the BDPQ Automation bill fields.
 
     Line description and tax code follow the Martin Brower account. A G/L
-    code in GL_LINE_DESCRIPTION keeps that account and uses its own
-    description. The QuickBooks account name follows the store's client.
-    Combined GST/PST uses the province printed on the invoice's PST line.
+    code in GL_LINE_DESCRIPTION or GL_TAX_CODE keeps that account and uses
+    its own description or tax code. The QuickBooks account name follows
+    the store's client. Combined GST/PST uses the province printed on the
+    invoice's PST line. Ontario stores use HST.
     """
     default = MB_TO_BDPQ.get(code)
     account_name = _client_account(code, store_number) or default
@@ -457,15 +466,18 @@ def _bdpq_fields(code, description, store_number=None, pst_province=None):
         return (
             label,
             GL_LINE_DESCRIPTION.get(code, description),
-            _line_tax_code(DEFAULT_TAX_CODE, pst_province, store_number),
+            _line_tax_code(
+                GL_TAX_CODE.get(code, DEFAULT_TAX_CODE),
+                pst_province,
+                store_number,
+            ),
         )
     lookup = default or account_name
     return (
         account_name,
-        GL_LINE_DESCRIPTION.get(code)
-        or BDPQ_LINE_DESCRIPTION.get(lookup, description),
+        GL_LINE_DESCRIPTION.get(code) or BDPQ_LINE_DESCRIPTION.get(lookup, description),
         _line_tax_code(
-            BDPQ_TAX_CODE.get(lookup, DEFAULT_TAX_CODE),
+            GL_TAX_CODE.get(code, BDPQ_TAX_CODE.get(lookup, DEFAULT_TAX_CODE)),
             pst_province,
             store_number,
         ),
