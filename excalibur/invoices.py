@@ -4,6 +4,17 @@ The G/L figures are the Net column and the Tax column on that same row. On
 these invoices the net amounts plus PST and GST equal Total Order. CSV
 downloads are a QuickBooks Online bill import: one row per G/L line that
 is actually on the invoice.
+
+    Martin Brower Item Code         BDPQ GL Account                     BDPQ Description          Tax
+    =======================         ===============                     ================          ===
+    7001-001 FOOD                   "5020 Food Purchases"               "Food Purchases"          GST/HST
+    7001-012 FOOD                   "5020 Food Purchases"               "Food Purchases"          GST/HST
+    7030-001 PAPER                  "5040 Paper Purchases"              "Paper Purchases"         GST/HST
+    7420-001 OPERATING SUPPLIES     "5440 Operating Supplies"           "Ops Supplies Purchase"   GST/PST/HST
+    7426-001 TOY PROMOTION          "4080 Cost of Non-Product Sales"    "Non-Product Purchase"    GST/HST
+    7428-001 GIVE AWAY PROMO        "5380 Promotion - Martin Brower"    "Monopoly Cost"           Out of Scope
+    7428-002 STORE ADV PROMOTIONS   "5380 Promotion - Martin Brower"    "POP Costs"               GST/PST/HST
+    7440-001 APPAREL ACCESSORY      "5430 Uniforms"                     "Uniform Purchase"        GST/HST
 """
 
 import os
@@ -103,6 +114,8 @@ EINARSON_ACCOUNTS = {
 # Seva uses MB_TO_BDPQ. Chason uses different account numbers for
 # the same Martin Brower promotion and uniform lines.
 SEVA_STORES = frozenset({"14917", "15624", "29015", "41156"})
+# Seva Foods stores are in Albertas which only charges GST.
+SEVA_TAX_CODE = "GST"
 SEVA_ACCOUNTS = {
     "7428-001": "5350 Promotion - Martin Brower",
     "7428-002": "5350 Promotion - Martin Brower",
@@ -129,7 +142,7 @@ STORE_CODES = {
     "22ND MB": "1597",
     "AN MB": "3983",
     "CC MB": "40485",
-    "CD": "29015",
+    "CD MB": "29015",
     "CL MB": "14203",
     "CM MB": "40345",
     "GP MB": "1187",
@@ -140,11 +153,11 @@ STORE_CODES = {
     "RD MB": "10822",
     "SEA MB": "40700",
     "SHER MB": "26056",
-    "SM": "15624",
+    "SM MB": "15624",
     "STJ MB": "26020",
     "STJWM MB": "29033",
-    "UD": "41156",
-    "WM": "14917",
+    "UD MB": "41156",
+    "WM MB": "14917",
     "WR MB": "7504",
     "WW MB": "15611",
 }
@@ -185,6 +198,7 @@ GL_TAX_CODE = {
 # Guest First (MM MB, store 29036) is in Ontario, which charges HST only.
 GUEST_FIRST_STORES = frozenset({"29036"})
 GUEST_FIRST_TAX_CODE = "HST ON"
+
 # Headings from the QuickBooks Online bill-import sample, plus the line tax
 # amount taken from each G/L row. Asterisks in that sample mark mandatory
 # fields; they are not part of the column names.
@@ -511,6 +525,10 @@ def _line_tax_code(tax_code, pst_province, store_number=None):
         tax_code == "GST" or tax_code.startswith("GST/PST ")
     ):
         return GUEST_FIRST_TAX_CODE
+    if store_number in SEVA_STORES and (
+        tax_code == "GST" or tax_code.startswith("GST/PST ")
+    ):
+        return SEVA_TAX_CODE
     return tax_code
 
 

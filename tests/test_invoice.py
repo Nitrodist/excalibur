@@ -263,7 +263,7 @@ def test_team_ouzy_stores_use_their_promotion_and_uniform_accounts(store_number)
     pop = by_amount["384.99"]
     assert pop["Account"] == "5345 Promotion - Martin Brower"
     assert pop["Line Description"] == "POP Costs"
-    assert pop["Line Tax Code"] == "Out of Scope"
+    assert pop["Line Tax Code"] == "GST/PST MB"
     uniforms = by_amount["224.60"]
     assert uniforms["Account"] == "5420 Uniforms"
     assert uniforms["Line Description"] == "Uniform Purchase"
@@ -274,6 +274,7 @@ def test_team_ouzy_stores_use_their_promotion_and_uniform_accounts(store_number)
 def test_pst_sk_writes_gst_pst_sk_on_provincial_lines():
     text = (
         EXAMPLE_TEXT.replace("PST - MB", "PST - SK")
+        + "7428-002  STORE ADV PROMOTIONS                 1       384.99      46.20       431.19\n"
         + "7440-001  APPAREL ACCESSORY                   1       224.60      26.94       251.54\n"
     )
     record = parse_invoice_text(text)
@@ -282,11 +283,14 @@ def test_pst_sk_writes_gst_pst_sk_on_provincial_lines():
     rows = list(csv.DictReader(StringIO(to_csv(record))))
     by_amount = {row["Line Amount"]: row for row in rows}
     assert by_amount["85.72"]["Line Tax Code"] == "GST/PST SK"
+    assert by_amount["384.99"]["Line Tax Code"] == "GST/PST SK"
+    assert by_amount["384.99"]["Line Description"] == "POP Costs"
     assert by_amount["224.60"]["Line Tax Code"] == "GST/PST SK"
     assert by_amount["15642.81"]["Line Tax Code"] == "GST"
     assert by_amount["996.88"]["Line Tax Code"] == "Out of Scope"
+    assert by_amount["996.88"]["Line Description"] == "Monopoly Cost"
     check = invoice_verification(record)
-    assert check["gst_pst"] == Decimal("27.44")
+    assert check["gst_pst"] == Decimal("73.64")
     assert check["gst"] == Decimal("3.20")
 
 
@@ -338,6 +342,7 @@ def test_guest_first_store_uses_ontario_hst():
     text = (
         "Store #: 29036\n"
         + EXAMPLE_TEXT
+        + "7428-002  STORE ADV PROMOTIONS                 1       384.99      46.20       431.19\n"
         + "7440-001  APPAREL ACCESSORY                   1       224.60      26.94       251.54\n"
     )
     record = parse_invoice_text(text)
@@ -346,9 +351,12 @@ def test_guest_first_store_uses_ontario_hst():
     assert by_amount["15642.81"]["Line Tax Code"] == "HST ON"
     assert by_amount["85.72"]["Line Tax Code"] == "HST ON"
     assert by_amount["224.60"]["Line Tax Code"] == "HST ON"
+    assert by_amount["384.99"]["Line Tax Code"] == "HST ON"
+    assert by_amount["384.99"]["Line Description"] == "POP Costs"
     assert by_amount["996.88"]["Line Tax Code"] == "Out of Scope"
+    assert by_amount["996.88"]["Line Description"] == "Monopoly Cost"
     check = invoice_verification(record)
-    assert check["hst"] == Decimal("30.64")
+    assert check["hst"] == Decimal("76.84")
     assert check["gst"] == Decimal("0.00")
     assert check["gst_pst"] == Decimal("0.00")
 
@@ -657,10 +665,11 @@ def test_stj_store_advertising_is_pop_costs():
     giveaway = by_amount["-63.16"]
     assert giveaway["Account"] == "5345 Promotion - Martin Brower"
     assert giveaway["Line Description"] == "Monopoly Cost"
+    assert giveaway["Line Tax Code"] == "Out of Scope"
     pop = by_amount["384.99"]
     assert pop["Account"] == "5345 Promotion - Martin Brower"
     assert pop["Line Description"] == "POP Costs"
-    assert pop["Line Tax Code"] == "Out of Scope"
+    assert pop["Line Tax Code"] == "GST/PST MB"
     assert pop["Line Tax Amount"] == "46.20"
 
 
